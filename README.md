@@ -253,5 +253,5 @@ The deployment configures Active-Passive HA with:
 4. **Password Empty on First Boot**
    - This is normal behavior for catalog offerings.
    - The password will be set after the first boot completes.
-   - Use the instance ID as the initial password.
+   - Use the instance ID as the initial password....
 
