@@ -243,8 +243,8 @@ The deployment configures Active-Passive HA with:
    - The workspace logs provide detailed information about the deployment process and can help troubleshoot any issues
 
 2. **Profile Not Available in Region**
-   - The system automatically handles region-specific profile availability
-   - Check the logs to see which profile was selected
+   - The system automatically handles region-specific profile availability.
+   - Check the logs to see which profile was selected.
 
 3. **Timeout Errors**
    - The deployment includes extended timeouts (60 minutes) for instance creation
