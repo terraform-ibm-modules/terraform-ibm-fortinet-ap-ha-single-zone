@@ -247,8 +247,8 @@ The deployment configures Active-Passive HA with:
    - Check the logs to see which profile was selected
 
 3. **Timeout Errors**
-   - The deployment includes extended timeouts (60 minutes) for instance creation
-   - If issues persist, check IBM Cloud status
+   - The deployment includes extended timeouts (60 minutes) for instance creation.
+   - If issues persist, check IBM Cloud status.
 
 4. **Password Empty on First Boot**
    - This is normal behavior for catalog offerings
