@@ -199,11 +199,14 @@ locals {
   }
 }
 
+# Data interfaces (interface1/port1 public, interface2/port2 private): IP spoofing lets the firewall forward and NAT
+# packets that are not addressed to or sourced from its own IP. PSF is disabled so established TCP sessions survive an
+# HA failover when a PAR is used. PSF has no bearing on floating IPs; with a FIP, sessions stall after failover regardless.
 resource "ibm_is_virtual_network_interface" "vni-active" {
   for_each                      = local.active
   name                          = "${var.CLUSTER_NAME}-fgt1-${each.key}-${random_string.random_suffix.result}"
-  allow_ip_spoofing             = each.key == "interface2" # port2 - trusted data interface
-  protocol_state_filtering_mode = each.key == "interface2" ? "disabled" : null
+  allow_ip_spoofing             = contains(["interface1", "interface2"], each.key)
+  protocol_state_filtering_mode = contains(["interface1", "interface2"], each.key) ? "disabled" : null
   auto_delete                   = false
   enable_infrastructure_nat     = true
   security_groups               = [each.value.security_group]
@@ -216,11 +219,14 @@ resource "ibm_is_virtual_network_interface" "vni-active" {
   subnet = each.value.subnet
 }
 
+# Data interfaces (interface1/port1 public, interface2/port2 private): IP spoofing lets the firewall forward and NAT
+# packets that are not addressed to or sourced from its own IP. PSF is disabled so established TCP sessions survive an
+# HA failover when a PAR is used. PSF has no bearing on floating IPs; with a FIP, sessions stall after failover regardless.
 resource "ibm_is_virtual_network_interface" "vni-passive" {
   for_each                      = local.passive
   name                          = "${var.CLUSTER_NAME}-fgt2-${each.key}-${random_string.random_suffix.result}"
-  allow_ip_spoofing             = each.key == "interface2" # port2 - trusted data interface
-  protocol_state_filtering_mode = each.key == "interface2" ? "disabled" : null
+  allow_ip_spoofing             = contains(["interface1", "interface2"], each.key)
+  protocol_state_filtering_mode = contains(["interface1", "interface2"], each.key) ? "disabled" : null
   auto_delete                   = false
   enable_infrastructure_nat     = true
   security_groups               = [each.value.security_group]
