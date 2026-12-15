@@ -230,6 +230,14 @@
                             "virtual": false
                         },
                         {
+                            "key": "PAR_ADDRESS_COUNT",
+                            "type": "string",
+                            "default_value": "4",
+                            "description": "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0.",
+                            "required": false,
+                            "virtual": false
+                        },
+                        {
                             "key": "REGION",
                             "type": "string",
                             "default_value": "us-east",
@@ -360,6 +368,18 @@
                         {
                             "key": "FGT2_Default_Admin_Password",
                             "description": "Default admin password for FortiGate 2 (instance ID). Password may be empty on first boot."
+                        },
+                        {
+                            "key": "Par_ID",
+                            "description": "ID of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_Name",
+                            "description": "Name of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_CIDR",
+                            "description": "CIDR block of the public address range (PAR)"
                         }
                     ],
                     "scripts": [],

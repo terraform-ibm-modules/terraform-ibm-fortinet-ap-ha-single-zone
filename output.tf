@@ -29,6 +29,16 @@ output "Port1_Public_Gateway_ID" {
   value       = local.resolved_public_gateway_id
 }
 
+output "Par_ID" {
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].id)
+}
+output "Par_Name" {
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].name)
+}
+output "Par_CIDR" {
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].cidr)
+}
+
 output "Selected_VSI_Profile" {
   description = "The VSI profile automatically selected based on the catalog offering plan CRN"
   value       = local.selected_profile

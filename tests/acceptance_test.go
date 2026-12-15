@@ -3,7 +3,10 @@ package test
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -665,6 +668,131 @@ func TestFortiGateCatalogOfferingAttached(t *testing.T) {
 	t.Logf("  Version CRN : %s", versionCRN)
 	t.Logf("  Plan CRN    : %s", planCRN)
 	t.Logf("  VSI Profile : %s", profile)
+}
+
+// parOutputs returns the PAR terraform outputs. The Par_* outputs are null (or absent) when
+// PAR_ADDRESS_COUNT = "0", in which case enabled is false and the other values are empty.
+func parOutputs(t *testing.T, outputs map[string]tfOutput) (id, name, cidr string, enabled bool) {
+	t.Helper()
+	get := func(key string) string {
+		v, ok := outputs[key]
+		if !ok || v.Value == nil {
+			return ""
+		}
+		s, ok := v.Value.(string)
+		require.True(t, ok, "Terraform output '%s' should be a string or null", key)
+		return s
+	}
+	id, name, cidr = get("Par_ID"), get("Par_Name"), get("Par_CIDR")
+	return id, name, cidr, id != ""
+}
+
+// expectedPARCount returns the PAR_ADDRESS_COUNT the deployment was created with, taken from
+// TF_VAR_PAR_ADDRESS_COUNT (exported by scripts/ci-env.sh). set is false when it is not available.
+func expectedPARCount(t *testing.T) (count int, set bool) {
+	t.Helper()
+	v := os.Getenv("TF_VAR_PAR_ADDRESS_COUNT")
+	if v == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(v)
+	require.NoError(t, err, "TF_VAR_PAR_ADDRESS_COUNT should be an integer, got %q", v)
+	return n, true
+}
+
+// checkSDNConnectorPARID verifies the SDN connector on a FortiGate has par-id set to the PAR
+// created by Terraform, or has no par-id at all when the PAR is disabled.
+func checkSDNConnectorPARID(t *testing.T, publicIP string, instanceID string, label string) {
+	t.Helper()
+	outputs := readTFOutputs(t)
+	parID, _, _, enabled := parOutputs(t, outputs)
+
+	password := fortiGateAdminPassword(t, publicIP, instanceID)
+	// Filter to the par-id line so the encrypted API key is not written to the CI log.
+	out, ok := sshRunCommandsOutput(t, publicIP, password,
+		[]string{"show system sdn-connector | grep par-id", "end"},
+		label+"-sdn-par-id",
+	)
+	require.True(t, ok, "SSH session for %s SDN connector check must succeed", label)
+
+	// The command echo does not contain "set par-id", so only a configured line matches.
+	match := regexp.MustCompile(`set par-id "?([^"\s]+)"?`).FindStringSubmatch(out)
+	if !enabled {
+		assert.Nil(t, match, "%s SDN connector should have no par-id when the PAR is disabled", label)
+		t.Logf("✓ %s SDN connector has no par-id (PAR disabled)", label)
+		return
+	}
+	require.NotNil(t, match, "%s SDN connector should have par-id set", label)
+	assert.Equal(t, parID, match[1], "%s SDN connector par-id should match terraform output Par_ID", label)
+	t.Logf("✓ %s SDN connector par-id matches Par_ID (%s)", label, parID)
+}
+
+// TestFortiGatePARConfiguration verifies the optional PAR (Public Address Range) outputs.
+// When PAR_ADDRESS_COUNT is "0" the Par_* outputs must be null. Otherwise the PAR must exist
+// and, when TF_VAR_PAR_ADDRESS_COUNT is available, its CIDR must hold that many addresses.
+func TestFortiGatePARConfiguration(t *testing.T) {
+	skipIfNotCI(t)
+	t.Parallel()
+
+	outputs := readTFOutputs(t)
+	parID, parName, parCIDR, enabled := parOutputs(t, outputs)
+	wantCount, wantSet := expectedPARCount(t)
+
+	if wantSet {
+		assert.Equal(t, wantCount > 0, enabled,
+			"PAR outputs should be set only when PAR_ADDRESS_COUNT (%d) is greater than 0", wantCount)
+	}
+
+	if !enabled {
+		assert.Empty(t, parName, "Par_Name should be null when the PAR is disabled")
+		assert.Empty(t, parCIDR, "Par_CIDR should be null when the PAR is disabled")
+		t.Log("✓ PAR disabled (PAR_ADDRESS_COUNT = 0) — Par_* outputs are null")
+		return
+	}
+
+	assert.NotEmpty(t, parName, "Par_Name should not be empty")
+	assert.Contains(t, parName, "-par-", "Par_Name should follow the <cluster>-par-<suffix> pattern")
+
+	ip, ipNet, err := net.ParseCIDR(parCIDR)
+	require.NoError(t, err, "Par_CIDR should be valid CIDR notation, got %q", parCIDR)
+	require.NotNil(t, ip.To4(), "Par_CIDR should be IPv4, got %q", parCIDR)
+	ones, bits := ipNet.Mask.Size()
+	gotCount := 1 << (bits - ones)
+	if wantSet {
+		assert.Equal(t, wantCount, gotCount, "PAR CIDR %s should hold PAR_ADDRESS_COUNT addresses", parCIDR)
+	}
+
+	t.Logf("✓ PAR provisioned")
+	t.Logf("  PAR ID    : %s", parID)
+	t.Logf("  PAR name  : %s", parName)
+	t.Logf("  PAR CIDR  : %s (%d addresses)", parCIDR, gotCount)
+}
+
+// TestFortiGateFGT1SDNConnectorPAR verifies the FGT1 SDN connector par-id matches the PAR (or no par-id when the PAR is disabled).
+func TestFortiGateFGT1SDNConnectorPAR(t *testing.T) {
+	skipIfNotCI(t)
+	t.Parallel()
+
+	outputs := readTFOutputs(t)
+	mgmtIP := getOutputString(t, outputs, "FGT1_Public_HA_Management_IP")
+	instanceID := getOutputString(t, outputs, "FGT1_Default_Admin_Password")
+
+	checkSDNConnectorPARID(t, mgmtIP, instanceID, "FGT1")
+}
+
+// TestFortiGateFGT2SDNConnectorPAR verifies the FGT2 SDN connector par-id matches the PAR (or no par-id when the PAR is disabled).
+func TestFortiGateFGT2SDNConnectorPAR(t *testing.T) {
+	skipIfNotCI(t)
+	t.Parallel()
+
+	outputs := readTFOutputs(t)
+	// ensureFGT2Init confirms FGT2 SSH init is done (handled serially by TestFortiGateFGT2Reachable).
+	ensureFGT2Init(t, outputs)
+
+	mgmtIP := getOutputString(t, outputs, "FGT2_Public_HA_Management_IP")
+	instanceID := getOutputString(t, outputs, "FGT2_Default_Admin_Password")
+
+	checkSDNConnectorPARID(t, mgmtIP, instanceID, "FGT2")
 }
 
 // TestCatalogOfferingCRNsLive validates deployed catalog offering CRNs from terraform outputs.

@@ -126,6 +126,7 @@ resource "ibm_is_instance" "fgt1" {
     fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
     ha_password              = random_string.ha_password.result
     port1_gateway            = local.port1_gateway
+    par_id                   = local.par_id
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]
 
@@ -207,6 +208,7 @@ resource "ibm_is_instance" "fgt2" {
     region                   = var.REGION
     fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
     ha_password              = random_string.ha_password.result
+    par_id                   = local.par_id
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]
 

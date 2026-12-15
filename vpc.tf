@@ -34,6 +34,51 @@ data "ibm_is_subnet" "subnet4" {
   identifier = var.SUBNET_4
 }
 
+// PAR creation and routes. PAR_ADDRESS_COUNT = "0" skips the PAR, its routing table and route.
+locals {
+  par_enabled = tonumber(var.PAR_ADDRESS_COUNT) > 0
+  par_id      = join("", ibm_is_public_address_range.public_address_range_instance[*].id)
+}
+
+resource "ibm_is_public_address_range" "public_address_range_instance" {
+  count              = local.par_enabled ? 1 : 0
+  ipv4_address_count = var.PAR_ADDRESS_COUNT
+  name               = "${var.CLUSTER_NAME}-par-${random_string.random_suffix.result}"
+
+  resource_group {
+    id = data.ibm_resource_group.rg.id
+  }
+  target {
+    vpc {
+      id = data.ibm_is_vpc.vpc1.id
+    }
+    zone {
+      name = var.ZONE
+    }
+  }
+}
+
+resource "ibm_is_vpc_routing_table" "par_route" {
+  count                  = local.par_enabled ? 1 : 0
+  name                   = "${var.CLUSTER_NAME}-par-rtb-${random_string.random_suffix.result}"
+  vpc                    = data.ibm_is_vpc.vpc1.id
+  route_internet_ingress = true
+}
+
+resource "ibm_is_vpc_routing_table_route" "par_routing_table" {
+  count         = local.par_enabled ? 1 : 0
+  depends_on    = [ibm_is_vpc_routing_table.par_route]
+  vpc           = data.ibm_is_vpc.vpc1.id
+  routing_table = ibm_is_vpc_routing_table.par_route[0].routing_table
+  zone          = var.ZONE
+  name          = "par-route-${random_string.random_suffix.result}"
+  destination   = ibm_is_public_address_range.public_address_range_instance[0].cidr
+  action        = "deliver"
+  advertise     = false
+  next_hop      = var.FGT1_STATIC_IP_PORT1
+  priority      = 0
+}
+
 # ============================================================================
 # Security Group - Public (port1 external + port4 HA management)
 # Inbound : self-referencing (inter-FGT only)
