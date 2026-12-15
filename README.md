@@ -158,7 +158,9 @@ PUBLIC_GATEWAY_ID = "r006-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"  # ID of the pre
 
 ### Public Address Range (PAR) Configuration
 
-A Public Address Range (PAR) is optional. When created, it is bound to the VPC and zone (`ZONE`), and an internet-ingress routing table sends traffic for the PAR CIDR to FortiGate 1 port1. Both FortiGates are in the same zone, so the PAR never changes zone. The `par-id` is still set on the SDN connector on both FortiGates, so the connector can update the PAR route on failover.
+A Public Address Range (PAR) is optional. When created, it is bound to the VPC and zone (`ZONE`), and an internet-ingress routing table sends traffic for the PAR CIDR to FortiGate 1 port1. Both FortiGates are in the same zone, so the PAR never changes zone.
+
+> **`par-id` is not set on the SDN connector in this module.** It is needed only in the cross-zone module, where the connector re-binds the PAR to the other zone on failover. In a single zone the PAR stays put and the connector moves the PAR route on failover without it (confirmed in testing with `par-id` removed).
 
 ```hcl
 PAR_ADDRESS_COUNT = "4"  # Number of IPv4 addresses in the PAR. Default: 4
@@ -169,7 +171,7 @@ PAR_ADDRESS_COUNT = "4"  # Number of IPv4 addresses in the PAR. Default: 4
 | `"4"` (default) | A PAR with 4 addresses is created. |
 | `"1"`, `"2"`, `"8"`, `"16"` | A PAR of that size is created. The value **must be a power of 2**. |
 | `"32"`, `"64"`, `"128"`, `"256"` | A PAR of that size is created. Requires a PAR quota increase from IBM Support (see below). The maximum is 256. |
-| `"0"` | **No PAR is created.** The PAR, its routing table and its route are skipped, `par-id` is not set on the SDN connector, and the `Par_*` outputs are `null`. |
+| `"0"` | **No PAR is created.** The PAR, its routing table and its route are skipped, and the `Par_*` outputs are `null`. |
 
 Any other value is rejected by Terraform validation. In the catalog, leave the field at its default to create a PAR, or enter `0` to **NOT** create one.
 
@@ -180,7 +182,7 @@ Any other value is rejected by Terraform validation. In the catalog, leave the f
 - The default PAR quota is 5 per account per region. Each deployment with a PAR uses one.
 - A VPC can have only one routing table with internet ingress enabled, and that table must not be attached to a subnet. If your VPC already has one, deploy with `PAR_ADDRESS_COUNT = "0"`.
 - Terraform creates only the PAR and its route. FortiGate configuration that uses the PAR addresses (VIPs and policies for inbound traffic, an IP pool for outbound NAT, and security group rules for the return traffic) is **not** part of the bootstrap configuration.
-- Changing `PAR_ADDRESS_COUNT` on an existing deployment changes the instance `user_data` (the `par-id` line), which can cause Terraform to replace the instances. Review `terraform plan` first.
+- Changing `PAR_ADDRESS_COUNT` on an existing deployment creates or destroys the PAR, its routing table and its route. It does not change the instance `user_data`. Review `terraform plan` first.
 
 ### Automatic Profile Selection
 

@@ -37,7 +37,6 @@ data "ibm_is_subnet" "subnet4" {
 // PAR creation and routes. PAR_ADDRESS_COUNT = "0" skips the PAR, its routing table and route.
 locals {
   par_enabled = tonumber(var.PAR_ADDRESS_COUNT) > 0
-  par_id      = join("", ibm_is_public_address_range.public_address_range_instance[*].id)
 }
 
 resource "ibm_is_public_address_range" "public_address_range_instance" {

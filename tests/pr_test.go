@@ -731,8 +731,8 @@ func TestCheckInterfaceLogic_ParsesFortiGateOutput(t *testing.T) {
 }
 
 // TestPARConfiguration verifies the optional PAR wiring statically: PAR_ADDRESS_COUNT defaults to 4,
-// accepts 0 (no PAR) and powers of 2 up to 256, gates the PAR resources with count, only sets par-id
-// on the SDN connector when a PAR exists, and is described correctly in the catalog.
+// accepts 0 (no PAR) and powers of 2 up to 256, gates the PAR resources with count, never sets par-id
+// on the SDN connector (single zone does not need it), and is described correctly in the catalog.
 func TestPARConfiguration(t *testing.T) {
 	t.Parallel()
 
@@ -763,8 +763,8 @@ func TestPARConfiguration(t *testing.T) {
 	}
 
 	for _, f := range []string{"user_data_active.conf", "user_data_passive.conf"} {
-		assert.Regexp(t, `%\{ if par_id != "" ~\}\s*set par-id \$\{par_id\}\s*%\{ endif ~\}`, read(f),
-			"%s should only set par-id when a PAR exists", f)
+		assert.NotContains(t, read(f), "par-id",
+			"%s should not set par-id: single zone does not need it, only cross zone does", f)
 	}
 
 	catalog := read("ibm_catalog.json")

@@ -700,12 +700,10 @@ func expectedPARCount(t *testing.T) (count int, set bool) {
 	return n, true
 }
 
-// checkSDNConnectorPARID verifies the SDN connector on a FortiGate has par-id set to the PAR
-// created by Terraform, or has no par-id at all when the PAR is disabled.
+// checkSDNConnectorPARID verifies the SDN connector on a FortiGate has no par-id, with or without a PAR.
+// Single zone does not need par-id: the PAR never changes zone, and the connector moves the PAR route on failover without it.
 func checkSDNConnectorPARID(t *testing.T, publicIP string, instanceID string, label string) {
 	t.Helper()
-	outputs := readTFOutputs(t)
-	parID, _, _, enabled := parOutputs(t, outputs)
 
 	password := fortiGateAdminPassword(t, publicIP, instanceID)
 	// Filter to the par-id line so the encrypted API key is not written to the CI log.
@@ -717,14 +715,8 @@ func checkSDNConnectorPARID(t *testing.T, publicIP string, instanceID string, la
 
 	// The command echo does not contain "set par-id", so only a configured line matches.
 	match := regexp.MustCompile(`set par-id "?([^"\s]+)"?`).FindStringSubmatch(out)
-	if !enabled {
-		assert.Nil(t, match, "%s SDN connector should have no par-id when the PAR is disabled", label)
-		t.Logf("✓ %s SDN connector has no par-id (PAR disabled)", label)
-		return
-	}
-	require.NotNil(t, match, "%s SDN connector should have par-id set", label)
-	assert.Equal(t, parID, match[1], "%s SDN connector par-id should match terraform output Par_ID", label)
-	t.Logf("✓ %s SDN connector par-id matches Par_ID (%s)", label, parID)
+	assert.Nil(t, match, "%s SDN connector should have no par-id (single zone does not set it)", label)
+	t.Logf("✓ %s SDN connector has no par-id", label)
 }
 
 // TestFortiGatePARConfiguration verifies the optional PAR (Public Address Range) outputs.
@@ -768,7 +760,7 @@ func TestFortiGatePARConfiguration(t *testing.T) {
 	t.Logf("  PAR CIDR  : %s (%d addresses)", parCIDR, gotCount)
 }
 
-// TestFortiGateFGT1SDNConnectorPAR verifies the FGT1 SDN connector par-id matches the PAR (or no par-id when the PAR is disabled).
+// TestFortiGateFGT1SDNConnectorPAR verifies the FGT1 SDN connector has no par-id.
 func TestFortiGateFGT1SDNConnectorPAR(t *testing.T) {
 	skipIfNotCI(t)
 	t.Parallel()
@@ -780,7 +772,7 @@ func TestFortiGateFGT1SDNConnectorPAR(t *testing.T) {
 	checkSDNConnectorPARID(t, mgmtIP, instanceID, "FGT1")
 }
 
-// TestFortiGateFGT2SDNConnectorPAR verifies the FGT2 SDN connector par-id matches the PAR (or no par-id when the PAR is disabled).
+// TestFortiGateFGT2SDNConnectorPAR verifies the FGT2 SDN connector has no par-id.
 func TestFortiGateFGT2SDNConnectorPAR(t *testing.T) {
 	skipIfNotCI(t)
 	t.Parallel()
