@@ -487,12 +487,10 @@ func TestRequiredVariables(t *testing.T) {
 		"FGT1_STATIC_IP_PORT2",
 		"FGT1_STATIC_IP_PORT3",
 		"FGT1_STATIC_IP_PORT4",
-		"FGT1_PORT4_MGMT_GATEWAY",
 		"FGT2_STATIC_IP_PORT1",
 		"FGT2_STATIC_IP_PORT2",
 		"FGT2_STATIC_IP_PORT3",
 		"FGT2_STATIC_IP_PORT4",
-		"FGT2_PORT4_MGMT_GATEWAY",
 		"CATALOG_OFFERING_VERSION_CRN",
 		"CATALOG_OFFERING_PLAN_CRN",
 		"CLUSTER_NAME",
@@ -727,5 +725,52 @@ func TestCheckInterfaceLogic_ParsesFortiGateOutput(t *testing.T) {
 		assert.True(t, found, "Interface %s should be found in sample output", port)
 		assert.Contains(t, strings.ToLower(statusLine), "status: up",
 			"Interface %s should show 'status: up', got: %q", port, statusLine)
+	}
+}
+
+// TestPARConfiguration verifies the optional PAR wiring statically: PAR_ADDRESS_COUNT defaults to 4,
+// accepts 0 (no PAR) and powers of 2 up to 256, gates the PAR resources with count, never sets par-id
+// on the SDN connector (single zone does not need it), and is described correctly in the catalog.
+func TestPARConfiguration(t *testing.T) {
+	t.Parallel()
+
+	dir := getTerraformDir()
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		assert.NoError(t, err, "Should be able to read %s", name)
+		return string(b)
+	}
+
+	vars := read("vars.tf")
+	assert.Contains(t, vars, `variable "PAR_ADDRESS_COUNT"`, "PAR_ADDRESS_COUNT should be defined")
+	assert.Regexp(t, `(?s)variable "PAR_ADDRESS_COUNT".*?default\s*=\s*"4"`, vars, "PAR_ADDRESS_COUNT should default to 4")
+	for _, v := range []string{`"0"`, `"1"`, `"2"`, `"4"`, `"8"`, `"16"`, `"32"`, `"64"`, `"128"`, `"256"`} {
+		assert.Contains(t, vars, v, "PAR_ADDRESS_COUNT validation should allow %s", v)
+	}
+	assert.NotContains(t, vars, `"512"`, "PAR_ADDRESS_COUNT validation should not allow more than 256")
+
+	vpc := read("vpc.tf")
+	assert.Contains(t, vpc, "par_enabled", "vpc.tf should define local.par_enabled")
+	for _, res := range []string{
+		`resource "ibm_is_public_address_range" "public_address_range_instance"`,
+		`resource "ibm_is_vpc_routing_table" "par_route"`,
+		`resource "ibm_is_vpc_routing_table_route" "par_routing_table"`,
+	} {
+		assert.Regexp(t, `(?s)`+regexp.QuoteMeta(res)+`\s*\{\s*(?:depends_on[^\n]*\n\s*)?count\s*=\s*local\.par_enabled`, vpc,
+			"%s should use count = local.par_enabled", res)
+	}
+
+	for _, f := range []string{"user_data_active.conf", "user_data_passive.conf"} {
+		assert.NotContains(t, read(f), "par-id",
+			"%s should not set par-id: single zone does not need it, only cross zone does", f)
+	}
+
+	catalog := read("ibm_catalog.json")
+	assert.Regexp(t, `(?s)"key": "PAR_ADDRESS_COUNT".*?"default_value": "4".*?"required": false`, catalog,
+		"Catalog PAR_ADDRESS_COUNT should default to 4 and be optional")
+	assert.Contains(t, catalog, "Must be a power of 2", "Catalog description should say the count must be a power of 2")
+	assert.Contains(t, catalog, "To NOT create a PAR, specify 0", "Catalog description should explain how to disable the PAR")
+	for _, out := range []string{"Par_ID", "Par_Name", "Par_CIDR"} {
+		assert.Contains(t, catalog, `"key": "`+out+`"`, "Catalog should list output %s", out)
 	}
 }

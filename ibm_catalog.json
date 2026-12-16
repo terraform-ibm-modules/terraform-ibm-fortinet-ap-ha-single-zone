@@ -134,14 +134,6 @@
                             "virtual": false
                         },
                         {
-                            "key": "FGT1_PORT4_MGMT_GATEWAY",
-                            "type": "string",
-                            "default_value": "",
-                            "description": "Gateway for Port 4 (HA management port) on the primary (ACTIVE) FortiGate.",
-                            "required": true,
-                            "virtual": false
-                        },
-                        {
                             "key": "FGT1_STATIC_IP_PORT1",
                             "type": "string",
                             "default_value": "",
@@ -170,14 +162,6 @@
                             "type": "string",
                             "default_value": "",
                             "description": "HA management port.",
-                            "required": true,
-                            "virtual": false
-                        },
-                        {
-                            "key": "FGT2_PORT4_MGMT_GATEWAY",
-                            "type": "string",
-                            "default_value": "",
-                            "description": "Gateway for Port 4 (HA management port) on the secondary (PASSIVE) FortiGate.",
                             "required": true,
                             "virtual": false
                         },
@@ -217,7 +201,7 @@
                             "key": "IBMCLOUD_API_KEY",
                             "type": "string",
                             "default_value": "",
-                            "description": "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC.",
+                            "description": "IBM Cloud API key used by Terraform to provision VPC resources and injected into FortiOS for the SDN Connector HA synchronization. Requires VPC Infrastructure Services Editor role, Resource Group Viewer role on the target resource group, and Catalog software deployment permissions. FortiOS uses this key at runtime to monitor cluster status and manage network attachments during failover.",
                             "required": true,
                             "virtual": false
                         },
@@ -227,6 +211,14 @@
                             "default_value": "255.255.255.0",
                             "description": "Subnet mask for the static IP address and NIC of each FortiGate.",
                             "required": true,
+                            "virtual": false
+                        },
+                        {
+                            "key": "PAR_ADDRESS_COUNT",
+                            "type": "string",
+                            "default_value": "4",
+                            "description": "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0.",
+                            "required": false,
                             "virtual": false
                         },
                         {
@@ -360,6 +352,18 @@
                         {
                             "key": "FGT2_Default_Admin_Password",
                             "description": "Default admin password for FortiGate 2 (instance ID). Password may be empty on first boot."
+                        },
+                        {
+                            "key": "Par_ID",
+                            "description": "ID of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_Name",
+                            "description": "Name of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_CIDR",
+                            "description": "CIDR block of the public address range (PAR)"
                         }
                     ],
                     "scripts": [],

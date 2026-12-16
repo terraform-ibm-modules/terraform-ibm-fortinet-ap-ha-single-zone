@@ -14,33 +14,37 @@ resource "random_string" "ha_password" {
 resource "ibm_is_volume" "logDisk1" {
   count = startswith(local.selected_profile, "cx3d") ? 0 : 1
   // Name must be lower case
-  name    = "${var.CLUSTER_NAME}-logdisk1-${random_string.random_suffix.result}"
-  profile = "10iops-tier"
-  zone    = var.ZONE
+  name           = "${var.CLUSTER_NAME}-logdisk1-${random_string.random_suffix.result}"
+  profile        = "10iops-tier"
+  zone           = var.ZONE
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 resource "ibm_is_volume" "logDisk2" {
   count = startswith(local.selected_profile, "cx3d") ? 0 : 1
   // Name must be lower case
-  name    = "${var.CLUSTER_NAME}-logdisk2-${random_string.random_suffix.result}"
-  profile = "10iops-tier"
-  zone    = var.ZONE
+  name           = "${var.CLUSTER_NAME}-logdisk2-${random_string.random_suffix.result}"
+  profile        = "10iops-tier"
+  zone           = var.ZONE
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 resource "ibm_is_floating_ip" "publicip" {
-  name = "${var.CLUSTER_NAME}-publicip-${random_string.random_suffix.result}"
-  zone = var.ZONE
-
+  name           = "${var.CLUSTER_NAME}-publicip-${random_string.random_suffix.result}"
+  zone           = var.ZONE
+  resource_group = data.ibm_resource_group.rg.id
 }
+
 resource "ibm_is_floating_ip" "publicip2" {
-  name = "${var.CLUSTER_NAME}-hamgmt-fgt1-${random_string.random_suffix.result}"
-  zone = var.ZONE
-
+  name           = "${var.CLUSTER_NAME}-hamgmt-fgt1-${random_string.random_suffix.result}"
+  zone           = var.ZONE
+  resource_group = data.ibm_resource_group.rg.id
 }
-resource "ibm_is_floating_ip" "publicip3" {
-  name = "${var.CLUSTER_NAME}-hamgmt-fgt2-${random_string.random_suffix.result}"
-  zone = var.ZONE
 
+resource "ibm_is_floating_ip" "publicip3" {
+  name           = "${var.CLUSTER_NAME}-hamgmt-fgt2-${random_string.random_suffix.result}"
+  zone           = var.ZONE
+  resource_group = data.ibm_resource_group.rg.id
 }
 resource "ibm_is_virtual_network_interface_floating_ip" "public_ip" {
   virtual_network_interface = ibm_is_virtual_network_interface.vni-active["interface1"].id
@@ -123,7 +127,7 @@ resource "ibm_is_instance" "fgt1" {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
+    fgt1_port_4_mgmt_gateway = local.port4_mgmt_gateway
     ha_password              = random_string.ha_password.result
     port1_gateway            = local.port1_gateway
   })
@@ -205,7 +209,7 @@ resource "ibm_is_instance" "fgt2" {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
+    fgt2_port_4_mgmt_gateway = local.port4_mgmt_gateway
     ha_password              = random_string.ha_password.result
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]

@@ -34,6 +34,50 @@ data "ibm_is_subnet" "subnet4" {
   identifier = var.SUBNET_4
 }
 
+// PAR creation and routes. PAR_ADDRESS_COUNT = "0" skips the PAR, its routing table and route.
+locals {
+  par_enabled = tonumber(var.PAR_ADDRESS_COUNT) > 0
+}
+
+resource "ibm_is_public_address_range" "public_address_range_instance" {
+  count              = local.par_enabled ? 1 : 0
+  ipv4_address_count = var.PAR_ADDRESS_COUNT
+  name               = "${var.CLUSTER_NAME}-par-${random_string.random_suffix.result}"
+
+  resource_group {
+    id = data.ibm_resource_group.rg.id
+  }
+  target {
+    vpc {
+      id = data.ibm_is_vpc.vpc1.id
+    }
+    zone {
+      name = var.ZONE
+    }
+  }
+}
+
+resource "ibm_is_vpc_routing_table" "par_route" {
+  count                  = local.par_enabled ? 1 : 0
+  name                   = "${var.CLUSTER_NAME}-par-rtb-${random_string.random_suffix.result}"
+  vpc                    = data.ibm_is_vpc.vpc1.id
+  route_internet_ingress = true
+}
+
+resource "ibm_is_vpc_routing_table_route" "par_routing_table" {
+  count         = local.par_enabled ? 1 : 0
+  depends_on    = [ibm_is_vpc_routing_table.par_route]
+  vpc           = data.ibm_is_vpc.vpc1.id
+  routing_table = ibm_is_vpc_routing_table.par_route[0].routing_table
+  zone          = var.ZONE
+  name          = "par-route-${random_string.random_suffix.result}"
+  destination   = ibm_is_public_address_range.public_address_range_instance[0].cidr
+  action        = "deliver"
+  advertise     = false
+  next_hop      = var.FGT1_STATIC_IP_PORT1
+  priority      = 0
+}
+
 # ============================================================================
 # Security Group - Public (port1 external + port4 HA management)
 # Inbound : self-referencing (inter-FGT only)
@@ -199,14 +243,18 @@ locals {
   }
 }
 
+# Data interfaces (interface1/port1 public, interface2/port2 private): IP spoofing lets the firewall forward and NAT
+# packets that are not addressed to or sourced from its own IP. PSF is disabled so established TCP sessions survive an
+# HA failover when a PAR is used. PSF has no bearing on floating IPs; with a FIP, sessions stall after failover regardless.
 resource "ibm_is_virtual_network_interface" "vni-active" {
-  for_each                  = local.active
-  name                      = "${var.CLUSTER_NAME}-fgt1-${each.key}-${random_string.random_suffix.result}"
-  allow_ip_spoofing         = false
-  auto_delete               = false
-  enable_infrastructure_nat = true
-  security_groups           = [each.value.security_group]
-  resource_group            = data.ibm_resource_group.rg.id
+  for_each                      = local.active
+  name                          = "${var.CLUSTER_NAME}-fgt1-${each.key}-${random_string.random_suffix.result}"
+  allow_ip_spoofing             = contains(["interface1", "interface2"], each.key)
+  protocol_state_filtering_mode = contains(["interface1", "interface2"], each.key) ? "disabled" : null
+  auto_delete                   = false
+  enable_infrastructure_nat     = true
+  security_groups               = [each.value.security_group]
+  resource_group                = data.ibm_resource_group.rg.id
 
   primary_ip {
     auto_delete = false
@@ -215,14 +263,18 @@ resource "ibm_is_virtual_network_interface" "vni-active" {
   subnet = each.value.subnet
 }
 
+# Data interfaces (interface1/port1 public, interface2/port2 private): IP spoofing lets the firewall forward and NAT
+# packets that are not addressed to or sourced from its own IP. PSF is disabled so established TCP sessions survive an
+# HA failover when a PAR is used. PSF has no bearing on floating IPs; with a FIP, sessions stall after failover regardless.
 resource "ibm_is_virtual_network_interface" "vni-passive" {
-  for_each                  = local.passive
-  name                      = "${var.CLUSTER_NAME}-fgt2-${each.key}-${random_string.random_suffix.result}"
-  allow_ip_spoofing         = false
-  auto_delete               = false
-  enable_infrastructure_nat = true
-  security_groups           = [each.value.security_group]
-  resource_group            = data.ibm_resource_group.rg.id
+  for_each                      = local.passive
+  name                          = "${var.CLUSTER_NAME}-fgt2-${each.key}-${random_string.random_suffix.result}"
+  allow_ip_spoofing             = contains(["interface1", "interface2"], each.key)
+  protocol_state_filtering_mode = contains(["interface1", "interface2"], each.key) ? "disabled" : null
+  auto_delete                   = false
+  enable_infrastructure_nat     = true
+  security_groups               = [each.value.security_group]
+  resource_group                = data.ibm_resource_group.rg.id
 
   primary_ip {
     auto_delete = false

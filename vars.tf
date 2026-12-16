@@ -79,11 +79,6 @@ variable "FGT1_STATIC_IP_PORT4" {
   default     = ""
   description = "HA management port."
 }
-variable "FGT1_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the primary (ACTIVE) FortiGate."
-}
 // FortiGate 2 (PASSIVE) PORTS
 variable "FGT2_STATIC_IP_PORT1" {
   type        = string
@@ -107,16 +102,22 @@ variable "FGT2_STATIC_IP_PORT4" {
   default     = ""
   description = "HA management port."
 }
-variable "FGT2_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the secondary (PASSIVE) FortiGate."
-}
 
 variable "RESOURCE_GRP" {
   type        = string
   default     = "Default"
   description = "The RESOURCE Group Name to attach to the FortiGate instances."
+}
+
+variable "PAR_ADDRESS_COUNT" {
+  type        = string
+  default     = "4"
+  description = "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0."
+
+  validation {
+    condition     = contains(["0", "1", "2", "4", "8", "16", "32", "64", "128", "256"], var.PAR_ADDRESS_COUNT)
+    error_message = "PAR_ADDRESS_COUNT must be 0 (no PAR) or a power of 2 up to 256: 1, 2, 4, 8, 16, 32, 64, 128, or 256."
+  }
 }
 
 data "ibm_resource_group" "rg" {
@@ -159,7 +160,7 @@ variable "CATALOG_OFFERING_PLAN_CRN" {
 
 variable "IBMCLOUD_API_KEY" {
   default     = ""
-  description = "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC."
+  description = "IBM Cloud API key used by Terraform to provision VPC resources and injected into FortiOS for the SDN Connector HA synchronization. Requires VPC Infrastructure Services Editor role, Resource Group Viewer role on the target resource group, and Catalog software deployment permissions. FortiOS uses this key at runtime to monitor cluster status and manage network attachments during failover."
 }
 
 variable "CI_MODE" {
