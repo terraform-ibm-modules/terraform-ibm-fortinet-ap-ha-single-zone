@@ -8,6 +8,22 @@ A Terraform based script that deploys an Active-Passive (A-P) HA cluster in a si
 - Users may submit support tickets to IBM Cloud for issues relating to this offering.
 - The Virtual FortiGate is customer managed. Details on roles and responsibilities can be found [here](https://cloud.ibm.com/docs/licensed-firewall?topic=licensed-firewall-fortinet-racii-v3)
 
+## Required IAM Permissions for API Key (`IBMCLOUD_API_KEY`)
+
+The `IBMCLOUD_API_KEY` is used for both deployment provisioning and runtime HA cluster synchronization:
+1. **Deployment (Terraform):** Provisions VSIs, secondary log volumes, VNIs, Public Address Ranges (PAR), public gateway attachments, security groups, and floating IPs.
+2. **Runtime (FortiOS SDN Connector):** Injected via cloud-init bootstrap into FortiOS (`config system sdn-connector`) so the cluster can make runtime IBM Cloud API calls to monitor interface state and manage failover.
+
+Ensure the user or Service ID generating the API key has the following IAM access policies:
+
+| Service / Scope | Platform Access Roles | Service Access Roles | Purpose / Description |
+|---|---|---|---|
+| **VPC Infrastructure Services (`is`)**<br>Scoped to Target Resource Group | **Viewer**, **Operator** | **Editor** (or **Administrator**) | Required by Terraform to provision VPC resources, and by FortiOS at runtime to query network attachments and manage HA failover. |
+| **Resource Group**<br>Scoped to Target Resource Group | **Viewer** | — | Required for Terraform data source lookup (`data.ibm_resource_group.rg`) to resolve the target resource group by name. |
+| **Global Catalog / Software**<br>Account-level | **Viewer** | **Viewer**, **Editor** | Authorizes deploying the licensed FortiGate catalog software offering (`catalog_offering`) onto the VSIs. |
+
+> **Best Practice:** Use a dedicated **IBM Cloud Service ID** with the above policies scoped to your target resource group instead of a personal user API key.
+
 ## Post-Deployment Considerations
 
 ### Firmware and Vulnerability Patching

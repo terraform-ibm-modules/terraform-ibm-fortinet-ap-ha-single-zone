@@ -170,7 +170,7 @@ variable "CATALOG_OFFERING_PLAN_CRN" {
 
 variable "IBMCLOUD_API_KEY" {
   default     = ""
-  description = "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC."
+  description = "IBM Cloud API key used by Terraform to provision VPC resources and injected into FortiOS for the SDN Connector HA synchronization. Requires VPC Infrastructure Services Editor role, Resource Group Viewer role on the target resource group, and Catalog software deployment permissions. FortiOS uses this key at runtime to monitor cluster status and manage network attachments during failover."
 }
 
 variable "CI_MODE" {
