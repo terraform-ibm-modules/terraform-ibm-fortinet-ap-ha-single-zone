@@ -127,7 +127,7 @@ resource "ibm_is_instance" "fgt1" {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
+    fgt1_port_4_mgmt_gateway = local.port4_mgmt_gateway
     ha_password              = random_string.ha_password.result
     port1_gateway            = local.port1_gateway
   })
@@ -209,7 +209,7 @@ resource "ibm_is_instance" "fgt2" {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
+    fgt2_port_4_mgmt_gateway = local.port4_mgmt_gateway
     ha_password              = random_string.ha_password.result
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]

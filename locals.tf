@@ -62,6 +62,9 @@ locals {
   # Derive port1 subnet gateway — IBM VPC always assigns the first usable IP (.1) as gateway
   port1_gateway = cidrhost(data.ibm_is_subnet.subnet1.ipv4_cidr_block, 1)
 
+  # Derive port4 (HA management) subnet gateway — same .1 convention. Both FortiGates share SUBNET_4.
+  port4_mgmt_gateway = cidrhost(data.ibm_is_subnet.subnet4.ipv4_cidr_block, 1)
+
   # True if SUBNET_1 already has a public gateway attached (detected from the subnet data source)
   subnet1_has_gateway = data.ibm_is_subnet.subnet1.public_gateway != ""
 

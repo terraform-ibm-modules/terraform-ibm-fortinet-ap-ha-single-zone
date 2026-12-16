@@ -79,11 +79,6 @@ variable "FGT1_STATIC_IP_PORT4" {
   default     = ""
   description = "HA management port."
 }
-variable "FGT1_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the primary (ACTIVE) FortiGate."
-}
 // FortiGate 2 (PASSIVE) PORTS
 variable "FGT2_STATIC_IP_PORT1" {
   type        = string
@@ -106,11 +101,6 @@ variable "FGT2_STATIC_IP_PORT4" {
   type        = string
   default     = ""
   description = "HA management port."
-}
-variable "FGT2_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the secondary (PASSIVE) FortiGate."
 }
 
 variable "RESOURCE_GRP" {
