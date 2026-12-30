@@ -158,6 +158,8 @@ variable "CATALOG_OFFERING_PLAN_CRN" {
 }
 
 variable "IBMCLOUD_API_KEY" {
+  type        = string
+  sensitive   = true
   default     = ""
   description = "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC."
 }

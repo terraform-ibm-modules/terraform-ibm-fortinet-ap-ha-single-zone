@@ -3,7 +3,7 @@ data "ibm_is_ssh_key" "ssh_key" {
 }
 
 // HA Password
-resource "random_string" "ha_password" {
+resource "random_password" "ha_password" {
   length  = 8
   special = false
 }
@@ -124,7 +124,7 @@ resource "ibm_is_instance" "fgt1" {
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
     fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
-    ha_password              = random_string.ha_password.result
+    ha_password              = random_password.ha_password.result
     port1_gateway            = local.port1_gateway
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]
@@ -206,7 +206,7 @@ resource "ibm_is_instance" "fgt2" {
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
     fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
-    ha_password              = random_string.ha_password.result
+    ha_password              = random_password.ha_password.result
   })
   keys = [data.ibm_is_ssh_key.ssh_key.id]
 
